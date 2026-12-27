@@ -227,7 +227,7 @@ public class MainActivity extends Activity {
             if (youshiNotice) {
                 text.setText("「电视直播」的后续版本「优视直播」已发布。手机可安装本地源服务器版，为电视、盒子提供直播源；电视和盒子建议安装电视版，更轻、更好装、开箱即用。\n\n"
                         + "建议切换到优视直播使用；不想切换也可继续使用本应用。本次升级仅弹窗提示，不影响原有功能。\n\n"
-                        + "点下方「获取优视直播」打开下载页面，或扫码关注公众号获取。");
+                        + "公众号文章：《开源播放器「优视直播」：手机变源服务器 + 电视四级菜单，看电视安装即用》\nhttps://mp.weixin.qq.com/s/InCBFlkR8FR9M4VLbGHFHw\n点下方「获取优视直播」打开文章，通过文章获取下载链接；也可扫码关注公众号。");
             } else {
             text.setText("本软件为开源软件，免费使用，禁止商用倒卖。\n\n"
                     + "基于开源项目二次开发，遵循原项目开源协议。\n\n"
@@ -332,10 +332,10 @@ public class MainActivity extends Activity {
                             @Override public void onClick(DialogInterface d, int w) {
                                 try {
                                     startActivity(new Intent(Intent.ACTION_VIEW,
-                                            Uri.parse("https://github.com/joelee7928-dev/youshi-live/releases/latest")));
+                                            Uri.parse("https://mp.weixin.qq.com/s/InCBFlkR8FR9M4VLbGHFHw")));
                                 } catch (Throwable t) {
                                     Toast.makeText(MainActivity.this,
-                                            "请访问 github.com/joelee7928-dev/youshi-live",
+                                            "请扫码关注公众号「折腾开源笔记」，在公众号文章中获取下载链接",
                                             Toast.LENGTH_LONG).show();
                                 }
                             }

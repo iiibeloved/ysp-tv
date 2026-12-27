@@ -6,9 +6,11 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.ServiceConnection;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
@@ -173,6 +175,11 @@ public class MainActivity extends Activity {
      * 或按返回键关闭。横屏（电视）左文案右二维码，竖屏（手机）上下排。
      */
     private void showStartupNotice(final Runnable after) {
+        // 仅 2.1.1 首次启动强制显示一次优视直播迁移提示；后续版本恢复原弹窗。
+        if (isYoushiNotice211Pending()) {
+            showStartupNoticeDialog(after, true);
+            return;
+        }
         if (getSharedPreferences("ysp_tv_prefs", MODE_PRIVATE)
                 .getBoolean("startup_notice_hidden", false)) {
             if (after != null) after.run();
@@ -181,8 +188,24 @@ public class MainActivity extends Activity {
         showStartupNoticeForce(after);
     }
 
-    /** 设置里重看开源说明（忽略不再提示）。 */
+    private boolean isYoushiNotice211Pending() {
+        try {
+            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return "2.1.1".equals(info.versionName)
+                    && !getSharedPreferences("ysp_tv_prefs", MODE_PRIVATE)
+                            .getBoolean("youshi_notice_2_1_1_shown", false);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** 设置里重看开源说明（忽略不再提示），始终显示原弹窗内容。 */
     void showStartupNoticeForce(final Runnable after) {
+        showStartupNoticeDialog(after, false);
+    }
+
+    private void showStartupNoticeDialog(final Runnable after,
+                                         final boolean youshiNotice) {
         try {
             float density = getResources().getDisplayMetrics().density;
             int pad = (int) (20 * density);
@@ -201,11 +224,17 @@ public class MainActivity extends Activity {
             layout.setPadding(pad, pad, pad, pad);
 
             TextView text = new TextView(this);
+            if (youshiNotice) {
+                text.setText("「电视直播」的后续版本「优视直播」已发布。手机可安装本地源服务器版，为电视、盒子提供直播源；电视和盒子建议安装电视版，更轻、更好装、开箱即用。\n\n"
+                        + "建议切换到优视直播使用；不想切换也可继续使用本应用。本次升级仅弹窗提示，不影响原有功能。\n\n"
+                        + "点下方「获取优视直播」打开下载页面，或扫码关注公众号获取。");
+            } else {
             text.setText("本软件为开源软件，免费使用，禁止商用倒卖。\n\n"
                     + "基于开源项目二次开发，遵循原项目开源协议。\n\n"
                     + "所有资源均来源于网络收集，仅供学习交流使用。\n\n"
                     + "资源版权归原作者所有，如有侵权请联系删除。\n\n"
                     + "关注作者公众号获取更新与反馈。");
+            }
             text.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp);
             text.setLineSpacing(0, 1.15f);
             LinearLayout.LayoutParams textLp = landscape
@@ -242,7 +271,9 @@ public class MainActivity extends Activity {
             capLp.topMargin = (int) (10 * density);
             qrCol.addView(caption, capLp);
 
-            final android.widget.CheckBox noMore = new android.widget.CheckBox(this);
+            final android.widget.CheckBox noMore = youshiNotice ? null
+                    : new android.widget.CheckBox(this);
+            if (noMore != null) {
             noMore.setText("不再提示");
             noMore.setChecked(getSharedPreferences("ysp_tv_prefs", MODE_PRIVATE)
                     .getBoolean("startup_notice_hidden", false));
@@ -260,6 +291,7 @@ public class MainActivity extends Activity {
                     });
             noMore.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16 * scale);
             qrCol.addView(noMore);
+            }
             layout.addView(qrCol, new LinearLayout.LayoutParams(
                     landscape ? ViewGroup.LayoutParams.WRAP_CONTENT
                             : ViewGroup.LayoutParams.MATCH_PARENT,
@@ -269,27 +301,49 @@ public class MainActivity extends Activity {
             scroll.addView(layout);
 
             final boolean[] done = {false};
-            AlertDialog dialog = new AlertDialog.Builder(this)
-                    .setTitle("开源说明")
+            AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                    .setTitle(youshiNotice ? "优视直播已上线" : "开源说明")
                     .setView(scroll)
                     .setCancelable(true)
-                    .setPositiveButton("知道了", null)
+                    .setPositiveButton(youshiNotice ? "继续使用" : "知道了", null)
                     .setOnDismissListener(new DialogInterface.OnDismissListener() {
                         @Override public void onDismiss(DialogInterface d) {
-                            getSharedPreferences("ysp_tv_prefs", MODE_PRIVATE)
-                                    .edit()
-                                    .putBoolean("startup_notice_hidden",
-                                            noMore.isChecked())
-                                    .commit();
+                            if (youshiNotice) {
+                                getSharedPreferences("ysp_tv_prefs", MODE_PRIVATE)
+                                        .edit()
+                                        .putBoolean("youshi_notice_2_1_1_shown", true)
+                                        .commit();
+                            } else if (noMore != null) {
+                                getSharedPreferences("ysp_tv_prefs", MODE_PRIVATE)
+                                        .edit()
+                                        .putBoolean("startup_notice_hidden",
+                                                noMore.isChecked())
+                                        .commit();
+                            }
                             if (!done[0]) {
                                 done[0] = true;
                                 if (after != null) after.run();
                             }
                         }
-                    })
-                    .create();
+                    });
+            if (youshiNotice) {
+                builder.setNegativeButton("获取优视直播",
+                        new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface d, int w) {
+                                try {
+                                    startActivity(new Intent(Intent.ACTION_VIEW,
+                                            Uri.parse("https://github.com/joelee7928-dev/youshi-live/releases/latest")));
+                                } catch (Throwable t) {
+                                    Toast.makeText(MainActivity.this,
+                                            "请访问 github.com/joelee7928-dev/youshi-live",
+                                            Toast.LENGTH_LONG).show();
+                                }
+                            }
+                        });
+            }
+            AlertDialog dialog = builder.create();
             dialog.show();
-            // 遥控器默认焦点落在「知道了」，OK 即可关闭
+            // 遥控器默认焦点落在正按钮（迁移提示为「继续使用」），OK 即可关闭
             android.widget.Button ok =
                     dialog.getButton(DialogInterface.BUTTON_POSITIVE);
             if (ok != null) ok.requestFocus();
